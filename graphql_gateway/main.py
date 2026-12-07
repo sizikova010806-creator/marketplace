@@ -16,6 +16,9 @@ from fastapi import FastAPI
 # ============================================================
 
 INSTANCE_NAME = os.getenv("INSTANCE_NAME", "graphql-gateway-1")
+from obs import setup_logging, setup_tracing, setup_metrics
+log = setup_logging(INSTANCE_NAME)
+tracer = setup_tracing(INSTANCE_NAME)
 CATALOG_URL = os.getenv("CATALOG_URL", "http://catalog-1:8000")
 ORDER_URL = os.getenv("ORDER_URL", "http://order-1:8000")
 
@@ -132,8 +135,7 @@ class Query:
     async def orders_with_products(self, user_id: str) -> List[OrderWithProducts]:
         """
         Заказы пользователя + товары из Catalog.
-        Это ключевой запрос: объединяет данные из двух сервисов.
-        
+        объединяет данные из двух сервисов.
         Использует кэш товаров — решает проблему N+1.
         """
         orders_data = await fetch_orders(user_id)
@@ -168,6 +170,8 @@ graphql_app = GraphQLRouter(schema)
 app = FastAPI(title="GraphQL Gateway", version="1.0.0")
 app.include_router(graphql_app, prefix="/graphql")
 
+from obs import setup_metrics
+setup_metrics(app)
 
 @app.get("/health")
 def health():

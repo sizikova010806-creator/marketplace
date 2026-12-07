@@ -6,3 +6,11 @@ venv/
 .env
 .DS_Store
 *.log
+
+# IDE
+.idea/
+.vscode/
+
+# Временные файлы отладки
+*.tmp
+*.bak

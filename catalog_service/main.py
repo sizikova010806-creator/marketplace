@@ -7,7 +7,7 @@ import os
 import itertools
 from typing import Optional
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Header
 from pydantic import BaseModel
 
 # ============================================================
@@ -15,6 +15,9 @@ from pydantic import BaseModel
 # ============================================================
 
 INSTANCE_NAME = os.getenv("INSTANCE_NAME", "catalog-1")
+from obs import setup_logging, setup_tracing, setup_metrics
+log = setup_logging(INSTANCE_NAME)
+tracer = setup_tracing(INSTANCE_NAME)
 
 # ============================================================
 # 2. IN-MEMORY ХРАНИЛИЩЕ
@@ -50,8 +53,11 @@ app = FastAPI(
     docs_url=None,
     redoc_url=None,
     openapi_url="/openapi.json",
+    root_path="/catalog",
 )
 
+from obs import setup_metrics
+setup_metrics(app)
 
 @app.get("/docs", include_in_schema=False)
 async def custom_swagger_ui_html():
@@ -74,12 +80,12 @@ def list_products(page: int = 1, size: int = 20):
     total = len(all_products)
     start = (page - 1) * size
     end = start + size
-    paginated = all_products[start:end]
+    paginated = all_products[start:end] # срез - нужная страница
     return {
         "instance_id": INSTANCE_NAME,
         "page": page,
-        "size": size,
-        "total": total,
+        "size": size, #чис товаров на стр
+        "total": total, #общ чис товаров
         "products": paginated,
     }
 
@@ -94,8 +100,13 @@ def get_product(product_id: int):
 
 
 @app.post("/products", status_code=201)
-def create_product(req: ProductCreate):
+def create_product(req: ProductCreate, x_user_role: str = Header(None)):
     """Создать товар."""
+    # --- ДОБАВЛЕНА ПРОВЕРКА RBAC ---
+    if x_user_role != "admin":
+        raise HTTPException(status_code=403, detail="Forbidden: admin only")
+    # --------------------------------
+
     if req.price < 0:
         raise HTTPException(status_code=400, detail="Price cannot be negative")
 

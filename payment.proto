@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package payment;
+
+service PaymentService { //Описание сервиса — набор методов, которые сервер предоставляет
+  rpc CheckPaymentStatus (PaymentRequest) returns (PaymentResponse); //Это контракт метода. Order вызывает CheckPaymentStatus и знает, что получит PaymentResponse
+}
+
+message PaymentRequest { // Описание структуры данных для запроса.
+  string order_id = 1; //номер поля (тег) для бинарной сериализации, в бинарный вид Protobuf знал, какое поле идёт первым
+  double amount = 2;
+  bool simulate_failure = 3; //Флаг для имитации ошибки
+}
+// gRPC генерирует Python-класс PaymentRequest с полями order_id, amount, simulate_failure
+
+message PaymentResponse {
+  string transaction_id = 1;
+  string status = 2;
+  string message = 3;
+}
